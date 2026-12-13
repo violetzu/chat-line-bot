@@ -46,7 +46,7 @@ services:
       ssh -N -i /ssh/id
       -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=yes
       -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes
-      -L 0.0.0.0:8005:127.0.0.1:8005 ${HPC_SSH_TARGET:-user@gpu-host}
+      -L 0.0.0.0:8005:${LLM_REMOTE_ADDR:-127.0.0.1:8005} ${HPC_SSH_TARGET:-user@gpu-host}
     logging: *default-logging
 
   searxng:

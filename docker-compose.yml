@@ -1,0 +1,61 @@
+# LINE 群組 AI bot（跑在 5090：~/liora/line-bot）
+# 比照 tennis：使用 compose 預設網路，所有 service 不暴露 ports，對外只走 Cloudflare Tunnel
+#   bot        http://bot:8090（Cloudflare Public Hostname（你的網域）→ http://bot:8090）
+#   llm-tunnel SSH 把 3090 只綁 127.0.0.1:8005 的 vLLM 轉進內網 → http://llm-tunnel:8005
+#              （qwen3.8-27b-int4；別名 qwen3.6-27b-int4；主機資訊在 .env 的 HPC_SSH_TARGET）
+#   searxng    網頁搜尋 → http://searxng:8080
+# bot 啟動時會把 WEBHOOK_URL/callback 設成 LINE webhook（.env 需有 WEBHOOK_URL 與 TUNNEL_TOKEN）
+x-logging: &default-logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Asia/Taipei
+    expose:
+      - "8090"
+    volumes:
+      - ./data:/app/data   # 只存 bot 自己發出的訊息編號（判斷「回覆 bot」用），不含訊息內容
+    depends_on: [llm-tunnel, searxng]
+    logging: *default-logging
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --protocol http2 run --token ${TUNNEL_TOKEN}
+    depends_on: [bot]
+    logging: *default-logging
+
+  llm-tunnel:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM alpine:3.20
+        RUN apk add --no-cache openssh-client
+    restart: unless-stopped
+    expose:
+      - "8005"
+    volumes:
+      - ${HPC_SSH_KEY:-${HOME}/.ssh/id_ed25519}:/ssh/id:ro
+      - ${HPC_KNOWN_HOSTS:-${HOME}/.ssh/known_hosts}:/ssh/known_hosts:ro
+    command: >
+      ssh -N -i /ssh/id
+      -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=yes
+      -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes
+      -L 0.0.0.0:8005:127.0.0.1:8005 ${HPC_SSH_TARGET:-user@gpu-host}
+    logging: *default-logging
+
+  searxng:
+    image: searxng/searxng:2026.11.2-cccbc9e15
+    restart: unless-stopped
+    expose:
+      - "8080"
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      SEARXNG_BASE_URL: http://searxng:8080/
+    logging: *default-logging

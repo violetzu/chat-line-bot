@@ -1,0 +1,10 @@
+# 機密與執行期資料（公開 repo，絕對不要提交）
+.env
+.env.*
+!.env.example
+data/
+searxng/settings.yml
+# 備份與暫存
+*.bak*
+__pycache__/
+*.pyc

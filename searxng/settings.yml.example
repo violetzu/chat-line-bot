@@ -1,0 +1,15 @@
+# SearXNG（只給 LINE bot 內部用，綁 127.0.0.1:8888）
+use_default_settings: true
+general:
+  instance_name: "line-bot-search"
+server:
+  secret_key: "請換成 openssl rand -hex 32 的結果"
+  limiter: false
+  image_proxy: false
+  public_instance: false
+search:
+  safe_search: 1
+  default_lang: "zh-TW"
+  formats:
+    - html
+    - json
